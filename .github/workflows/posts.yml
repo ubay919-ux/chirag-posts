@@ -1,0 +1,26 @@
+name: Посты
+on:
+  schedule:
+    - cron: '23 */2 * * *' # последние посты
+    - cron: '47 1 * * *' # весь канал: метку могли поставить старому посту
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: posts
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m pip install --quiet pillow
+      - run: python3 collect.py ${{ github.event.schedule != '23 */2 * * *' && 'all' || '' }}
+      - name: Сохранить
+        run: |
+          date -u +%Y-%m > checked.txt # раз в месяц отметка: без изменений GitHub выключает расписание
+          git add -A
+          git diff --cached --quiet && exit 0
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git commit -qm 'Посты обновлены'
+          git push
