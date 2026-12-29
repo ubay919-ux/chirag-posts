@@ -29,6 +29,17 @@ def get(url, most):
             time.sleep(5 * (n + 1))
 
 
+def links(body):
+    """Ссылки внутри текста: [слова, адрес]. Метки и простые адреса пропускает."""
+    out = []
+    for url, words in re.findall(r'<a [^>]*?href="(https://[^"]+)"[^>]*>(.*?)</a>', body, re.S):
+        url, words = html.unescape(url), html.unescape(re.sub(r'<[^>]+>', '', re.sub(r'<br\s*/?>', ' ', words)))
+        words = re.sub(r'\s+', ' ', EMOJI.sub('', words)).strip()
+        if len(words) > 1 and not words.startswith('#') and len(url) <= 500:
+            out.append([words, url])
+    return out
+
+
 def messages(page):
     """Посты со страницы канала: номер, дата, текст, адрес первой картинки."""
     out = []
@@ -40,7 +51,7 @@ def messages(page):
         when = re.search(r'<time[^>]*datetime="(\d{4}-\d\d-\d\d)[^"]*"[^>]*class="time"', part) or re.search(r'<time[^>]*datetime="(\d{4}-\d\d-\d\d)', part)
         pic = re.search(r"tgme_widget_message_photo_wrap[^>]*background-image:url\('(https://[\w.-]+\.telesco\.pe/[^']+)'\)", part)
         text = html.unescape(re.sub(r'<[^>]+>', '', re.sub(r'<br\s*/?>', '\n', body[1]))) if body else ''
-        out.append({'id': int(num[1]), 'date': when and when[1], 'raw': text, 'pic': pic and pic[1]})
+        out.append({'id': int(num[1]), 'date': when and when[1], 'raw': text, 'links': links(body[1]) if body else [], 'pic': pic and pic[1]})
     return out
 
 
@@ -76,6 +87,10 @@ def shape(m):
     out = {'id': str(m['id']), 'date': m['date'], 'title': title, 'text': body}
     if source:
         out['source'] = source[:1000]
+    whole = ' '.join([title, *body, source]).replace('\n', ' ')
+    found = [q for q in m['links'] if q[0] in whole][:10]
+    if found:
+        out['links'] = found
     return out
 
 
